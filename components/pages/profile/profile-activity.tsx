@@ -1,8 +1,14 @@
+"use client"
+
+import { useState } from "react"
 import Link from "next/link"
 import { CheckCircle, Clock, ImageIcon, Plus, Star } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
+import { AddResultDialog } from "@/components/pages/profile/profile-dialogs"
+import type { JsonPlaceholderPost, JsonPlaceholderUser } from "@/lib/jsonplaceholder"
+import { toMarketplaceUser } from "@/lib/skillswap-demo"
 
-export type Exchange = {
+type Exchange = {
   id: number
   partner: string
   partnerAvatar: string
@@ -12,7 +18,7 @@ export type Exchange = {
   sessions: number
 }
 
-export type CompletedExchange = {
+type CompletedExchange = {
   id: number
   partner: string
   skill: string
@@ -20,7 +26,7 @@ export type CompletedExchange = {
   rating: number
 }
 
-export type GalleryItem = {
+type GalleryItem = {
   id: number
   title: string
   description: string
@@ -29,30 +35,64 @@ export type GalleryItem = {
 type ProfileTab = "active" | "history" | "gallery"
 
 export function ProfileActivity({
-  activeTab,
-  onTabChange,
-  activeExchanges,
-  completedExchanges,
-  gallery,
-  onAddResult,
+  posts,
+  users,
 }: {
-  activeTab: ProfileTab
-  onTabChange: (tab: ProfileTab) => void
-  activeExchanges: Exchange[]
-  completedExchanges: CompletedExchange[]
-  gallery: GalleryItem[]
-  onAddResult: () => void
+  posts: JsonPlaceholderPost[]
+  users: JsonPlaceholderUser[]
 }) {
+  const [activeTab, setActiveTab] = useState<ProfileTab>("active")
+  const [isAddResultOpen, setIsAddResultOpen] = useState(false)
+  const usersById = new Map(users.map((user) => [user.id, toMarketplaceUser(user)]))
+  const firstPostByUser = posts.filter(
+    (post, index) =>
+      posts.findIndex((candidate) => candidate.userId === post.userId) === index,
+  )
+  const partnerPosts = firstPostByUser.filter((post) => post.userId !== 1)
+  const makeExchange = (post: (typeof partnerPosts)[number]): Exchange | null => {
+    const partner = usersById.get(post.userId)
+    if (!partner) return null
+    return {
+      id: post.id,
+      partner: partner.name,
+      partnerAvatar: partner.avatar,
+      skill: `${partner.teaches[0]} / ${partner.wants[0]}`,
+      status: post.id % 2 === 0 ? "pending" : "active",
+      nextSession: post.id % 2 === 0 ? "Ожидает подтверждения" : "Демо-расписание",
+      sessions: post.id % 2 === 0 ? 0 : post.id % 5,
+    }
+  }
+  const activeExchanges = partnerPosts.slice(0, 2).flatMap((post) => {
+    const exchange = makeExchange(post)
+    return exchange ? [exchange] : []
+  })
+  const completedExchanges: CompletedExchange[] = partnerPosts.slice(2, 4).flatMap((post) => {
+    const partner = usersById.get(post.userId)
+    return partner
+      ? [{
+          id: post.id,
+          partner: partner.name,
+          skill: partner.teaches[0],
+          sessions: post.id % 8,
+          rating: 4 + (post.id % 2),
+        }]
+      : []
+  })
+  const gallery: GalleryItem[] = posts
+    .filter((post) => post.userId === 1)
+    .slice(0, 3)
+    .map((post) => ({ id: post.id, title: post.title, description: post.body }))
+
   return (
     <div className="space-y-6">
       <div className="flex gap-1 rounded-lg bg-muted p-1">
-        <ProfileTabButton active={activeTab === "active"} onClick={() => onTabChange("active")}>
+        <ProfileTabButton active={activeTab === "active"} onClick={() => setActiveTab("active")}>
           Активные обмены
         </ProfileTabButton>
-        <ProfileTabButton active={activeTab === "history"} onClick={() => onTabChange("history")}>
+        <ProfileTabButton active={activeTab === "history"} onClick={() => setActiveTab("history")}>
           История
         </ProfileTabButton>
-        <ProfileTabButton active={activeTab === "gallery"} onClick={() => onTabChange("gallery")}>
+        <ProfileTabButton active={activeTab === "gallery"} onClick={() => setActiveTab("gallery")}>
           Галерея
         </ProfileTabButton>
       </div>
@@ -64,8 +104,15 @@ export function ProfileActivity({
         <ExchangeHistory exchanges={completedExchanges} />
       )}
       {activeTab === "gallery" && (
-        <ProfileGallery items={gallery} onAddResult={onAddResult} />
+        <ProfileGallery
+          items={gallery}
+          onAddResult={() => setIsAddResultOpen(true)}
+        />
       )}
+      <AddResultDialog
+        open={isAddResultOpen}
+        onClose={() => setIsAddResultOpen(false)}
+      />
     </div>
   )
 }

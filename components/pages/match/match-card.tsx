@@ -1,7 +1,12 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { ArrowRight, Coins, HelpCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import type { MatchSuggestion } from "@/lib/skillswap-demo"
+import { useGetPosts, useGetUsers, usePostMockPost } from "@/hooks/use-skillswap-queries"
+import { toMatchSuggestion, type MatchSuggestion } from "@/lib/skillswap-demo"
 
 export function MatchExplainer() {
   return (
@@ -19,6 +24,85 @@ export function MatchExplainer() {
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+export function MatchSuggestionList() {
+  const router = useRouter()
+  const [actionError, setActionError] = useState<string | null>(null)
+  const postsQuery = useGetPosts()
+  const usersQuery = useGetUsers()
+  const createPost = usePostMockPost()
+  const actionErrorMessage = actionError ? (
+    <p role="alert" className="mb-4 text-sm text-destructive">{actionError}</p>
+  ) : null
+
+  async function handleHelp(match: MatchSuggestion) {
+    setActionError(null)
+    try {
+      const post = await createPost.mutateAsync({
+        userId: match.requester.id,
+        title: "SkillSwap exchange request",
+        body: "Demo request created from the matching page",
+      })
+      router.push(`/chat/${post.id}`)
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Не удалось отправить запрос")
+    }
+  }
+
+  if (postsQuery.isLoading || usersQuery.isLoading) {
+    return (
+      <>
+        {actionErrorMessage}
+        <p className="py-12 text-center text-muted-foreground">Загружаем предложения...</p>
+      </>
+    )
+  }
+
+  if (postsQuery.error || usersQuery.error) {
+    return (
+      <>
+        {actionErrorMessage}
+        <p role="alert" className="py-12 text-center text-destructive">
+          {(postsQuery.error ?? usersQuery.error)?.message}
+        </p>
+      </>
+    )
+  }
+
+  const posts = postsQuery.data ?? []
+  const users = usersQuery.data ?? []
+  const usersById = new Map(users.map((user) => [user.id, user]))
+  const firstPostByUser = posts.filter(
+    (post, index) =>
+      posts.findIndex((candidate) => candidate.userId === post.userId) === index,
+  )
+  const matches = firstPostByUser.slice(0, 6).flatMap((post) => {
+    const user = usersById.get(post.userId)
+    return user ? [toMatchSuggestion(post, user)] : []
+  })
+
+  return (
+    <>
+      {actionErrorMessage}
+      {matches.length === 0 ? (
+        <p className="py-12 text-center text-muted-foreground">
+          Пока нет подходящих предложений
+        </p>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {matches.map((match) => (
+            <MatchCard
+              key={match.id}
+              match={match}
+              pending={createPost.isPending}
+              onHelp={() => handleHelp(match)}
+            />
+          ))}
+        </div>
+      )}
+    </>
   )
 }
 

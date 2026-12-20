@@ -1,9 +1,39 @@
+"use client"
+
 import Link from "next/link"
 import { MessageCircle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import type { ChatSummary } from "@/lib/skillswap-demo"
+import { useGetPosts, useGetUsers } from "@/hooks/use-skillswap-queries"
+import { toChatSummary, type ChatSummary } from "@/lib/skillswap-demo"
 
-export function ChatListContent({ chats }: { chats: ChatSummary[] }) {
+export function ChatListContent() {
+  const postsQuery = useGetPosts()
+  const usersQuery = useGetUsers()
+
+  if (postsQuery.isLoading || usersQuery.isLoading) {
+    return <p className="py-12 text-center text-muted-foreground">Загружаем чаты...</p>
+  }
+
+  if (postsQuery.error || usersQuery.error) {
+    return (
+      <p role="alert" className="py-12 text-center text-destructive">
+        {(postsQuery.error ?? usersQuery.error)?.message}
+      </p>
+    )
+  }
+
+  const posts = postsQuery.data ?? []
+  const users = usersQuery.data ?? []
+  const usersById = new Map(users.map((user) => [user.id, user]))
+  const postsByUser = posts.filter(
+    (post, index) =>
+      posts.findIndex((candidate) => candidate.userId === post.userId) === index,
+  )
+  const chats: ChatSummary[] = postsByUser.slice(0, 4).flatMap((post) => {
+    const user = usersById.get(post.userId)
+    return user ? [toChatSummary(post, user)] : []
+  })
+
   if (chats.length === 0) {
     return (
       <Card>

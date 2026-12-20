@@ -1,10 +1,15 @@
-import type { FormEvent, ReactNode } from "react"
+"use client"
+
+import { useState, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { ArrowLeft, Calendar, MoreVertical, Send, User, Video } from "lucide-react"
+import { usePostChatMessage } from "@/hooks/use-skillswap-queries"
 import type { ChatMessage, MarketplaceUser } from "@/lib/skillswap-demo"
+
+const timeSlots = ["10:00", "12:00", "14:00", "15:00", "17:00", "19:00"]
 
 export function ConversationHeader({
   user,
@@ -97,11 +102,37 @@ export function ConversationMessages({
   )
 }
 
+export function ConversationBody({
+  postId,
+  messages,
+  isLoading,
+  error,
+}: {
+  postId: number
+  messages: ChatMessage[]
+  isLoading: boolean
+  error: string | undefined
+}) {
+  const [showTimeSlots, setShowTimeSlots] = useState(false)
+
+  return (
+    <>
+      <ConversationMessages messages={messages} isLoading={isLoading} error={error}>
+        {showTimeSlots && (
+          <TimeSlotPicker onSelect={() => setShowTimeSlots(false)} />
+        )}
+      </ConversationMessages>
+      <MessageComposer
+        postId={postId}
+        onToggleTimeSlots={() => setShowTimeSlots((visible) => !visible)}
+      />
+    </>
+  )
+}
+
 export function TimeSlotPicker({
-  slots,
   onSelect,
 }: {
-  slots: string[]
   onSelect: () => void
 }) {
   return (
@@ -109,7 +140,7 @@ export function TimeSlotPicker({
       <CardContent className="p-4">
         <p className="mb-3 text-sm font-medium">Выбери удобное время:</p>
         <div className="grid grid-cols-3 gap-2">
-          {slots.map((time) => (
+          {timeSlots.map((time) => (
             <Button key={time} variant="outline" size="sm" onClick={onSelect}>
               {time}
             </Button>
@@ -121,35 +152,44 @@ export function TimeSlotPicker({
 }
 
 export function MessageComposer({
-  value,
-  isPending,
-  error,
-  onChange,
-  onSubmit,
+  postId,
   onToggleTimeSlots,
 }: {
-  value: string
-  isPending: boolean
-  error: string | undefined
-  onChange: (value: string) => void
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  postId: number
   onToggleTimeSlots: () => void
 }) {
+  const [value, setValue] = useState("")
+  const sendMessage = usePostChatMessage()
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const text = value.trim()
+    if (!text || sendMessage.isPending) return
+
+    sendMessage.mutate({ postId, text }, { onSuccess: () => setValue("") })
+  }
+
   return (
     <div className="border-t border-border bg-card">
-      <form onSubmit={onSubmit} className="mx-auto flex max-w-4xl flex-col gap-2 px-4 py-3">
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <form onSubmit={handleSubmit} className="mx-auto flex max-w-4xl flex-col gap-2 px-4 py-3">
+        {sendMessage.error && (
+          <p role="alert" className="text-sm text-destructive">{sendMessage.error.message}</p>
+        )}
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" type="button" onClick={onToggleTimeSlots}>
             <Calendar className="h-5 w-5" />
           </Button>
           <Input
             value={value}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => setValue(event.target.value)}
             placeholder="Сообщение..."
             className="flex-1"
           />
-          <Button size="icon" type="submit" disabled={!value.trim() || isPending}>
+          <Button
+            size="icon"
+            type="submit"
+            disabled={!value.trim() || sendMessage.isPending}
+          >
             <Send className="h-4 w-4" />
           </Button>
         </div>

@@ -28,16 +28,6 @@ export default function RegisterPage() {
   })
   const [activeCategory, setActiveCategory] = useState("Языки")
 
-  function toggleSkill(skill: string, type: "teach" | "learn") {
-    const key = type === "teach" ? "teachSkills" : "learnSkills"
-    setFormData((previous) => ({
-      ...previous,
-      [key]: previous[key].includes(skill)
-        ? previous[key].filter((selected) => selected !== skill)
-        : [...previous[key], skill],
-    }))
-  }
-
   function handleRegister() {
     createUser.mutate(undefined, { onSuccess: () => router.push("/home") })
   }
@@ -76,7 +66,9 @@ export default function RegisterPage() {
                 activeCategory={activeCategory}
                 variant="primary"
                 onCategoryChange={setActiveCategory}
-                onToggleSkill={(skill) => toggleSkill(skill, "teach")}
+                onSelectedSkillsChange={(teachSkills) =>
+                  setFormData((previous) => ({ ...previous, teachSkills }))
+                }
               />
             )}
             {step === 3 && (
@@ -87,7 +79,9 @@ export default function RegisterPage() {
                 activeCategory={activeCategory}
                 variant="accent"
                 onCategoryChange={setActiveCategory}
-                onToggleSkill={(skill) => toggleSkill(skill, "learn")}
+                onSelectedSkillsChange={(learnSkills) =>
+                  setFormData((previous) => ({ ...previous, learnSkills }))
+                }
               />
             )}
 

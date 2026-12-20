@@ -128,7 +128,7 @@ export function SkillSelectionStep({
   activeCategory,
   variant,
   onCategoryChange,
-  onToggleSkill,
+  onSelectedSkillsChange,
 }: {
   title: string
   description: string
@@ -136,8 +136,16 @@ export function SkillSelectionStep({
   activeCategory: string
   variant: "primary" | "accent"
   onCategoryChange: (category: string) => void
-  onToggleSkill: (skill: string) => void
+  onSelectedSkillsChange: (skills: string[]) => void
 }) {
+  function toggleSkill(skill: string) {
+    onSelectedSkillsChange(
+      selectedSkills.includes(skill)
+        ? selectedSkills.filter((selected) => selected !== skill)
+        : [...selectedSkills, skill],
+    )
+  }
+
   return (
     <div className="space-y-4">
       <div>
@@ -164,7 +172,7 @@ export function SkillSelectionStep({
             key={skill}
             variant={selectedSkills.includes(skill) ? "default" : "outline"}
             size="sm"
-            onClick={() => onToggleSkill(skill)}
+            onClick={() => toggleSkill(skill)}
           >
             {selectedSkills.includes(skill) && <Check className="mr-1 h-3 w-3" />}
             {skill}
